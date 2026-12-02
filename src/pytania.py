@@ -61,7 +61,6 @@ class PytanieABCD(Pytanie):
             raise NieprawidlowaKonfiguracjaError(
                 "Pytanie ABCD musi zawierać co najmniej 2 opcje."
             )
-        # Format: {"A": ("Opis opcji", wplyw_w_latach), ...}
         self._opcje: dict[str, tuple[str, float]] = {
             klucz.upper(): (opis, float(wplyw))
             for klucz, (opis, wplyw) in opcje.items()
@@ -87,3 +86,133 @@ class PytanieABCD(Pytanie):
             raise BrakOdpowiedziError(f"Brak odpowiedzi na pytanie: '{self._tresc}'")
         _, wplyw = self._opcje[self._odpowiedz]
         return wplyw
+
+class PytanieWpisanieWartosci(Pytanie):
+    """Pytanie otwarte wymagające wpisania liczby z określonego przedziału."""
+
+    def __init__(
+        self,
+        tresc: str,
+        min_wartosc: float,
+        max_wartosc: float,
+        wartosc_optymalna: float,
+        wspolczynnik: float,
+        jednostka: str = "",
+        tryb_odchylenia: bool = False,
+        kategoria: str = "Zdrowie",
+    ) -> None:
+        super().__init__(tresc, kategoria)
+        if min_wartosc >= max_wartosc:
+            raise NieprawidlowaKonfiguracjaError(
+                "Wartość minimalna musi być mniejsza od maksymalnej."
+            )
+        if not (min_wartosc <= wartosc_optymalna <= max_wartosc):
+            raise NieprawidlowaKonfiguracjaError(
+                "Wartość optymalna musi mieścić się w przedziale [min, max]."
+            )
+        self._min_wartosc = float(min_wartosc)
+        self._max_wartosc = float(max_wartosc)
+        self._wartosc_optymalna = float(wartosc_optymalna)
+        self._wspolczynnik = float(wspolczynnik)
+        self._jednostka = jednostka
+        self._tryb_odchylenia = tryb_odchylenia
+
+    @property
+    def min_wartosc(self) -> float:
+        return self._min_wartosc
+
+    @property
+    def max_wartosc(self) -> float:
+        return self._max_wartosc
+
+    @property
+    def jednostka(self) -> str:
+        return self._jednostka
+
+    def _waliduj_odpowiedz(self, wartosc: Any) -> float:
+        if isinstance(wartosc, bool) or wartosc is None:
+            raise NieprawidlowaOdpowiedzError("Wpisz poprawną wartość liczbową.")
+        try:
+            tekst = str(wartosc).strip().replace(",", ".")
+            liczba = float(tekst)
+        except ValueError as exc:
+            raise NieprawidlowaOdpowiedzError(
+                f"Wartość '{wartosc}' nie jest liczbą."
+            ) from exc
+
+        if not (self._min_wartosc <= liczba <= self._max_wartosc):
+            raise NieprawidlowaOdpowiedzError(
+                f"Wartość musi mieścić się w przedziale od {self._min_wartosc:g} do {self._max_wartosc:g}."
+            )
+        return liczba
+
+    def oblicz_wplyw(self) -> float:
+        if not self.czy_odpowiedziano():
+            raise BrakOdpowiedziError(f"Brak odpowiedzi na pytanie: '{self._tresc}'")
+        if self._tryb_odchylenia:
+            return -abs(self._odpowiedz - self._wartosc_optymalna) * abs(self._wspolczynnik)
+        return (self._odpowiedz - self._wartosc_optymalna) * self._wspolczynnik
+
+
+class PytanieSuwak(Pytanie):
+    """Pytanie z wyborem wartości na suwaku w dyskretnym przedziale całkowitym."""
+
+    def __init__(
+        self,
+        tresc: str,
+        min_wartosc: int,
+        max_wartosc: int,
+        wartosc_neutralna: float,
+        wspolczynnik: float,
+        etykieta_min: str = "Mało",
+        etykieta_max: str = "Dużo",
+        kategoria: str = "Nawyki",
+    ) -> None:
+        super().__init__(tresc, kategoria)
+        if min_wartosc >= max_wartosc:
+            raise NieprawidlowaKonfiguracjaError(
+                "Minimum suwaka musi być mniejsze od maksimum."
+            )
+        self._min_wartosc = int(min_wartosc)
+        self._max_wartosc = int(max_wartosc)
+        self._wartosc_neutralna = float(wartosc_neutralna)
+        self._wspolczynnik = float(wspolczynnik)
+        self._etykieta_min = etykieta_min
+        self._etykieta_max = etykieta_max
+
+    @property
+    def min_wartosc(self) -> int:
+        return self._min_wartosc
+
+    @property
+    def max_wartosc(self) -> int:
+        return self._max_wartosc
+
+    @property
+    def etykieta_min(self) -> str:
+        return self._etykieta_min
+
+    @property
+    def etykieta_max(self) -> str:
+        return self._etykieta_max
+
+    def _waliduj_odpowiedz(self, wartosc: Any) -> int:
+        if isinstance(wartosc, bool) or wartosc is None:
+            raise NieprawidlowaOdpowiedzError("Ustaw wartość na suwaku.")
+        try:
+            liczba = int(round(float(wartosc)))
+        except (ValueError, TypeError) as exc:
+            raise NieprawidlowaOdpowiedzError(
+                f"Nieprawidłowa wartość suwaka: '{wartosc}'."
+            ) from exc
+
+        if not (self._min_wartosc <= liczba <= self._max_wartosc):
+            raise NieprawidlowaOdpowiedzError(
+                f"Wartość suwaka musi być z zakresu {self._min_wartosc}–{self._max_wartosc}."
+            )
+        return liczba
+
+    def oblicz_wplyw(self) -> float:
+        if not self.czy_odpowiedziano():
+            raise BrakOdpowiedziError(f"Brak odpowiedzi na pytanie: '{self._tresc}'")
+        return (self._odpowiedz - self._wartosc_neutralna) * self._wspolczynnik
