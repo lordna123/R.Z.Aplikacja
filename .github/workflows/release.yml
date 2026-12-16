@@ -32,11 +32,11 @@ jobs:
       - name: Create source & binary archive
         run: |
           mkdir -p release_pkg
-          cp dist/kalkulator-zycia-${GITHUB_REF_NAME} release_pkg/
+          cp "dist/kalkulator-zycia-${GITHUB_REF_NAME}" release_pkg/
           cp README.md requirements.txt release_pkg/
-          zip -r kalkulator-zycia-${GITHUB_REF_NAME}.zip release_pkg/
+          zip -r "kalkulator-zycia-${GITHUB_REF_NAME}.zip" release_pkg/
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: kalkulator-zycia-${GITHUB_REF_NAME}.zip
+          files: kalkulator-zycia-*.zip
